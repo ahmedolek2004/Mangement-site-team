@@ -41,5 +41,8 @@ __screenshots__/
 # Vite
 *.timestamp-*-*.mjs
 
+# Vercel
+.vercel
+
 test-results/
 playwright-report/

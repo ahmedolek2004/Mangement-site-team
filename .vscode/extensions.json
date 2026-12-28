@@ -1,10 +1,7 @@
 {
   "recommendations": [
-    "Vue.volar",
+    "dsznajder.es7-react-js-snippets",
     "vitest.explorer",
-    "ms-playwright.playwright",
-    "dbaeumer.vscode-eslint",
-    "EditorConfig.EditorConfig",
-    "oxc.oxc-vscode"
+    "EditorConfig.EditorConfig"
   ]
 }
