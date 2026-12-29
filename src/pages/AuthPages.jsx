@@ -45,14 +45,16 @@ export function LandingPage() {
 
 export default function AuthPages({ mode = 'login' }) {
   const isRequest = mode === 'request'
+  const isForgot = mode === 'forgot'
+  const isReset = mode === 'reset'
   const { user, profile, loading } = useAuth()
   const navigate = useNavigate()
-  const [form, setForm] = useState({ fullName: '', email: '', password: '', message: '' })
+  const [form, setForm] = useState({ fullName: '', email: '', password: '', confirmPassword: '', message: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
-  if (!loading && user && profile) return <Navigate to="/app" replace />
+  if (!loading && user && profile && !isReset) return <Navigate to="/app" replace />
 
   const handleSubmit = async (event) => {
     event.preventDefault()
@@ -60,11 +62,29 @@ export default function AuthPages({ mode = 'login' }) {
     setSuccess('')
     setBusy(true)
     try {
-      if (isRequest) {
+      if (isForgot) {
+        const { error: authError } = await supabase.auth.resetPasswordForEmail(form.email.trim(), {
+          redirectTo: `${window.location.origin}/reset-password`,
+        })
+        if (authError) throw authError
+        setSuccess('If an account exists for that email, a password reset link is on its way. Check your inbox and spam folder.')
+        setForm({ fullName: '', email: '', password: '', confirmPassword: '', message: '' })
+      } else if (isReset) {
+        if (form.password !== form.confirmPassword) throw new Error('The two passwords do not match.')
+        if (!user) throw new Error('This reset link has expired or is invalid. Request a new one and try again.')
+        const { error: authError } = await supabase.auth.updateUser({ password: form.password })
+        if (authError) throw authError
+        await supabase.auth.signOut()
+        setSuccess('Your password has been updated. You can now sign in with your new password.')
+        setForm({ fullName: '', email: '', password: '', confirmPassword: '', message: '' })
+      } else if (isRequest) {
         const { data, error: authError } = await supabase.auth.signUp({
           email: form.email.trim(),
           password: form.password,
-          options: { data: { full_name: form.fullName.trim(), join_message: form.message.trim() } },
+          options: {
+            emailRedirectTo: `${window.location.origin}/login`,
+            data: { full_name: form.fullName.trim(), join_message: form.message.trim() },
+          },
         })
         if (authError) throw authError
         if (data.session) {
@@ -73,7 +93,7 @@ export default function AuthPages({ mode = 'login' }) {
         } else {
           setSuccess('Your request is in. Check your inbox to confirm your email, then wait for an admin to approve access.')
         }
-        setForm({ fullName: '', email: '', password: '', message: '' })
+        setForm({ fullName: '', email: '', password: '', confirmPassword: '', message: '' })
       } else {
         const { error: authError } = await supabase.auth.signInWithPassword({ email: form.email.trim(), password: form.password })
         if (authError) throw authError
@@ -91,18 +111,19 @@ export default function AuthPages({ mode = 'login' }) {
       <Link className="brand auth-brand" to="/"><span className="brand-mark"><Sparkles size={18} /></span><span>plan b<span className="brand-dot">.</span></span></Link>
       <div className="auth-card">
         <span className="eyebrow">PLAN B TEAM WORKSPACE</span>
-        <h1>{isRequest ? 'A good team starts with a hello.' : 'Welcome back.'}</h1>
-        <p className="muted">{isRequest ? 'Tell us a little about yourself. A team admin will review your request.' : 'Sign in to pick up where your team left off.'}</p>
+        <h1>{isRequest ? 'A good team starts with a hello.' : isForgot ? 'Forgot your password?' : isReset ? 'Choose a new password.' : 'Welcome back.'}</h1>
+        <p className="muted">{isRequest ? 'Tell us a little about yourself. A team admin will review your request.' : isForgot ? 'Enter your account email and we will send you a secure reset link.' : isReset ? 'Use at least 8 characters. You will sign in again with the new password.' : 'Sign in to pick up where your team left off.'}</p>
         <form onSubmit={handleSubmit} className="form-stack">
           {isRequest && <label>Your name<input autoComplete="name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} placeholder="e.g. Alex Morgan" required maxLength={80} /></label>}
-          <label>Work email<input type="email" autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@company.com" required /></label>
-          <label>Password<input type="password" autoComplete={isRequest ? 'new-password' : 'current-password'} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="At least 8 characters" required minLength={8} /></label>
+          {!isReset && <label>Work email<input type="email" autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@company.com" required /></label>}
+          {!isForgot && <label>{isReset ? 'New password' : 'Password'}<input type="password" autoComplete={isRequest || isReset ? 'new-password' : 'current-password'} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="At least 8 characters" required minLength={8} /></label>}
+          {isReset && <label>Confirm new password<input type="password" autoComplete="new-password" value={form.confirmPassword} onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })} placeholder="Repeat your new password" required minLength={8} /></label>}
           {isRequest && <label>What will you be working on? <span className="optional">Optional</span><textarea value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="A sentence or two for the team admin" rows={3} maxLength={500} /></label>}
           {error && <div className="form-message error-message">{error}</div>}
           {success && <div className="form-message success-message">{success}</div>}
-          <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'One moment…' : isRequest ? 'Send join request' : 'Sign in'} <ArrowRight size={16} /></button>
+          <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'One moment…' : isRequest ? 'Send join request' : isForgot ? 'Send reset link' : isReset ? 'Update password' : 'Sign in'} <ArrowRight size={16} /></button>
         </form>
-        <div className="auth-switch">{isRequest ? <>Already part of the team? <Link to="/login">Sign in</Link></> : <>New to Plan B Team? <Link to="/request-access">Request access</Link></>}</div>
+        <div className="auth-switch">{isRequest || isForgot || isReset ? <>Remembered it? <Link to="/login">Sign in</Link></> : <>New to Plan B Team? <Link to="/request-access">Request access</Link> · <Link to="/forgot-password">Forgot password?</Link></>}</div>
         <div className="auth-security"><LockKeyhole size={14} /> Your workspace is private and admin-approved.</div>
       </div>
       <div className="auth-help"><CircleHelp size={14} /> Need help? Contact your team administrator.</div>
