@@ -54,6 +54,8 @@ export default function App() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<AuthPages mode="login" />} />
       <Route path="/request-access" element={<AuthPages mode="request" />} />
+      <Route path="/forgot-password" element={<AuthPages mode="forgot" />} />
+      <Route path="/reset-password" element={<AuthPages mode="reset" />} />
       <Route path="/app/*" element={<ProtectedApp />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
