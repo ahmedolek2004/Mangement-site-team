@@ -51,6 +51,7 @@ export default function AuthPages({ mode = 'login' }) {
   const navigate = useNavigate()
   const [form, setForm] = useState({ fullName: '', email: '', password: '', confirmPassword: '', message: '' })
   const [busy, setBusy] = useState(false)
+  const [resending, setResending] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
@@ -106,6 +107,25 @@ export default function AuthPages({ mode = 'login' }) {
     }
   }
 
+  const handleResendConfirmation = async () => {
+    setError('')
+    setSuccess('')
+    setResending(true)
+    try {
+      const { error: authError } = await supabase.auth.resend({
+        type: 'signup',
+        email: form.email.trim(),
+        options: { emailRedirectTo: `${window.location.origin}/login` },
+      })
+      if (authError) throw authError
+      setSuccess('A new confirmation link is on its way. Check your inbox and spam folder, then sign in again.')
+    } catch (resendError) {
+      setError(resendError.message || 'Could not resend the confirmation email. Please try again.')
+    } finally {
+      setResending(false)
+    }
+  }
+
   return (
     <main className="auth-page">
       <Link className="brand auth-brand" to="/"><span className="brand-mark"><Sparkles size={18} /></span><span>plan b<span className="brand-dot">.</span></span></Link>
@@ -120,6 +140,7 @@ export default function AuthPages({ mode = 'login' }) {
           {isReset && <label>Confirm new password<input type="password" autoComplete="new-password" value={form.confirmPassword} onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })} placeholder="Repeat your new password" required minLength={8} /></label>}
           {isRequest && <label>What will you be working on? <span className="optional">Optional</span><textarea value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="A sentence or two for the team admin" rows={3} maxLength={500} /></label>}
           {error && <div className="form-message error-message">{error}</div>}
+          {error.toLowerCase().includes('email not confirmed') && <button className="button button-quiet button-full" type="button" onClick={handleResendConfirmation} disabled={resending || !form.email.trim()}>{resending ? 'Sending…' : 'Resend confirmation email'}</button>}
           {success && <div className="form-message success-message">{success}</div>}
           <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'One moment…' : isRequest ? 'Send join request' : isForgot ? 'Send reset link' : isReset ? 'Update password' : 'Sign in'} <ArrowRight size={16} /></button>
         </form>
